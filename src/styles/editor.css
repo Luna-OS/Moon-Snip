@@ -1,0 +1,283 @@
+/* Editor: schwebende Werkzeugleisten über der Zeichenfläche */
+#view-editor {
+  overflow: hidden;
+}
+.editor-empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.editor-empty h2 {
+  margin: 6px 0 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+.editor-empty p {
+  margin: 0 0 8px;
+  color: var(--moon-text-dim);
+}
+.empty-moon {
+  width: 80px;
+  height: 80px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--panel-bg);
+  border: 1px solid var(--moon-line);
+  color: var(--moon-accent-light);
+}
+.empty-moon svg {
+  width: 36px;
+  height: 36px;
+}
+.editor {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+.editor.on {
+  display: block;
+}
+.float {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-float);
+  background: var(--panel-bg-strong);
+}
+.tools {
+  top: 0;
+  left: 0;
+  flex-wrap: wrap;
+  max-width: calc(100% - 470px);
+}
+.actions {
+  top: 0;
+  right: 0;
+}
+.props {
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.tool {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--moon-text-dim);
+  cursor: pointer;
+  transition: background var(--speed) var(--ease), color var(--speed) var(--ease), transform var(--speed) var(--ease);
+}
+.tool:hover {
+  background: var(--moon-hover);
+  color: var(--moon-accent-light);
+  transform: translateY(-1px);
+}
+.tool.on {
+  background: var(--moon-accent);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(var(--moon-accent-rgb), 0.45);
+}
+.tools .sep,
+.props .sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--moon-line-strong);
+}
+.swatches {
+  display: flex;
+  gap: 5px;
+  padding: 0 4px;
+}
+.sw {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+  transition: transform var(--speed) var(--ease), box-shadow var(--speed) var(--ease);
+}
+.sw:hover {
+  transform: scale(1.15);
+}
+.sw.on {
+  border-color: var(--moon-text);
+  box-shadow: 0 0 0 2px var(--moon-accent);
+}
+.sw.custom {
+  position: relative;
+  background: conic-gradient(#ff7c9c, #ffd27c, #7cf0c4, #7cc4ff, #b8abff, #ff7c9c);
+  overflow: hidden;
+}
+.sw.custom input {
+  position: absolute;
+  inset: -6px;
+  opacity: 0;
+  cursor: pointer;
+}
+.prop-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--moon-text-dim);
+}
+.prop-size input {
+  width: 110px;
+}
+.zoom-label {
+  width: 46px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--moon-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.stage {
+  position: absolute;
+  inset: 58px 0 58px 0;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-l);
+  background-color: rgba(var(--moon-bg-rgb), 0.35);
+  background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+.canvas-wrap {
+  position: relative;
+  margin: 24px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--moon-line);
+  border-radius: 4px;
+  line-height: 0;
+}
+#canvas {
+  display: block;
+  image-rendering: auto;
+  cursor: crosshair;
+}
+#canvas.move {
+  cursor: move;
+}
+#canvas.pick {
+  cursor: copy;
+}
+#canvas.text {
+  cursor: text;
+}
+.text-edit {
+  position: absolute;
+  z-index: 3;
+  min-width: 40px;
+  padding: 0;
+  margin: 0;
+  border: 1px dashed var(--moon-accent);
+  background: rgba(var(--moon-bg-rgb), 0.15);
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.2;
+  font-weight: 600;
+  white-space: pre;
+  user-select: text;
+}
+.crop-box {
+  position: absolute;
+  border: 2px solid var(--moon-accent);
+  box-shadow: 0 0 0 9999px rgba(10, 7, 25, 0.55), 0 0 14px rgba(var(--moon-accent-rgb), 0.6);
+  cursor: move;
+}
+.crop-box .h {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--moon-text);
+  border: 2px solid var(--moon-accent);
+}
+.crop-box .nw {
+  left: -7px;
+  top: -7px;
+  cursor: nwse-resize;
+}
+.crop-box .ne {
+  right: -7px;
+  top: -7px;
+  cursor: nesw-resize;
+}
+.crop-box .sw {
+  left: -7px;
+  bottom: -7px;
+  cursor: nesw-resize;
+}
+.crop-box .se {
+  right: -7px;
+  bottom: -7px;
+  cursor: nwse-resize;
+}
+.crop-actions {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  display: flex;
+  gap: 6px;
+  line-height: normal;
+}
+.ocr-panel {
+  position: absolute;
+  z-index: 6;
+  top: 58px;
+  right: 0;
+  bottom: 58px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--panel-bg-strong);
+  box-shadow: var(--shadow-float);
+  animation: slide-in 240ms var(--ease);
+}
+.ocr-panel[hidden] {
+  display: none;
+}
+.ocr-head,
+.ocr-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ocr-head h3 {
+  flex: 1;
+}
+.ocr-foot span {
+  flex: 1;
+  font-size: 12px;
+}
+.ocr-panel textarea {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.5;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}

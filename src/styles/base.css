@@ -1,0 +1,296 @@
+/* Grundbausteine: Schrift, Knöpfe, Eingaben, Schalter, Regler, Panels */
+* {
+  box-sizing: border-box;
+}
+/* Versteckt heißt versteckt – auch wenn eine Klasse display setzt. */
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--moon-text);
+  background: var(--moon-bg);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+svg.i {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.panel {
+  background: var(--panel-bg);
+  backdrop-filter: blur(var(--panel-blur)) saturate(1.2);
+  border: 1px solid var(--moon-line);
+  border-radius: var(--radius-l);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--moon-line);
+  background: rgba(var(--moon-surface-rgb), 0.55);
+  cursor: pointer;
+  transition: background var(--speed) var(--ease), border-color var(--speed) var(--ease),
+    transform var(--speed) var(--ease), color var(--speed) var(--ease), box-shadow var(--speed) var(--ease);
+  white-space: nowrap;
+}
+.btn:hover {
+  background: var(--moon-hover);
+  border-color: var(--moon-line-strong);
+  color: var(--moon-accent-light);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn.primary {
+  background: linear-gradient(135deg, var(--moon-accent), #7462f0);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(var(--moon-accent-rgb), 0.35);
+}
+.btn.primary:hover {
+  background: linear-gradient(135deg, var(--moon-accent-light), var(--moon-accent));
+  color: var(--moon-bg);
+}
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+.btn.ghost:hover {
+  background: var(--moon-hover);
+}
+.btn.danger:hover {
+  color: var(--moon-danger);
+  border-color: rgba(255, 124, 156, 0.4);
+}
+.btn.icon {
+  width: 36px;
+  padding: 0;
+}
+.btn.small {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+input[type="text"],
+input[type="number"],
+select,
+textarea {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--moon-line);
+  background: rgba(var(--moon-bg-rgb), 0.55);
+  outline: none;
+  transition: border-color var(--speed) var(--ease), box-shadow var(--speed) var(--ease);
+}
+textarea {
+  height: auto;
+  padding: 10px 12px;
+  resize: vertical;
+  user-select: text;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--moon-accent);
+  box-shadow: 0 0 0 3px rgba(var(--moon-accent-rgb), 0.22);
+}
+select option {
+  background: var(--moon-surface);
+}
+
+/* Schalter */
+.switch {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  flex: none;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: rgba(var(--moon-text-rgb), 0.14);
+  cursor: pointer;
+  transition: background var(--speed) var(--ease);
+}
+.switch span::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--moon-text);
+  transition: transform var(--speed) var(--ease);
+}
+.switch input:checked + span {
+  background: var(--moon-accent);
+}
+.switch input:checked + span::after {
+  transform: translateX(18px);
+}
+
+/* Regler */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--moon-accent) var(--fill, 50%), rgba(var(--moon-text-rgb), 0.14) var(--fill, 50%));
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--moon-text);
+  border: 3px solid var(--moon-accent);
+  box-shadow: 0 0 10px rgba(var(--moon-accent-rgb), 0.6);
+  transition: transform var(--speed) var(--ease);
+}
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+/* Segment-Auswahl (z. B. Timer) */
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-m);
+  background: rgba(var(--moon-bg-rgb), 0.5);
+  border: 1px solid var(--moon-line);
+}
+.seg button {
+  height: 30px;
+  min-width: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--moon-text-dim);
+  transition: background var(--speed) var(--ease), color var(--speed) var(--ease);
+}
+.seg button:hover {
+  color: var(--moon-accent-light);
+}
+.seg button.on {
+  background: var(--moon-accent);
+  color: #fff;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--moon-line-strong);
+  background: rgba(var(--moon-bg-rgb), 0.6);
+  font-family: var(--font);
+  font-size: 11px;
+  color: var(--moon-accent-light);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(var(--moon-accent-light-rgb), 0.22);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(var(--moon-accent-light-rgb), 0.4);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Hinweise unten rechts */
+.toasts {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 1000;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-m);
+  background: var(--panel-bg-strong);
+  border: 1px solid var(--moon-line-strong);
+  box-shadow: var(--shadow-float);
+  animation: toast-in 260ms var(--ease);
+  pointer-events: auto;
+  max-width: 420px;
+}
+.toast .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--moon-accent);
+  box-shadow: 0 0 8px var(--moon-accent);
+  flex: none;
+}
+.toast.err .dot {
+  background: var(--moon-danger);
+  box-shadow: 0 0 8px var(--moon-danger);
+}
+.toast a {
+  color: var(--moon-accent-light);
+  cursor: pointer;
+  text-decoration: underline;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}

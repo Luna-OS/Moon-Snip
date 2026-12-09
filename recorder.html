@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de" class="clear">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Moon Snip – Aufnahme</title>
+    <link rel="stylesheet" href="/src/styles/palette.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/small.css" />
+  </head>
+  <body>
+    <div class="rec-bar" id="bar" data-tauri-drag-region>
+      <span class="rec-dot"></span>
+      <span class="rec-time" id="time" data-tauri-drag-region>00:00</span>
+      <span class="rec-fmt" id="fmt">MP4</span>
+      <span class="grow" data-tauri-drag-region></span>
+      <button class="btn icon small" id="pause" title="Pause"><i data-icon="pause"></i></button>
+      <button class="btn small stop" id="stop" title="Beenden und speichern"><i data-icon="stop"></i>Stopp</button>
+      <button class="btn icon small" id="cancel" title="Verwerfen"><i data-icon="trash"></i></button>
+    </div>
+    <script type="module" src="/src/ts/recorder.ts"></script>
+  </body>
+</html>

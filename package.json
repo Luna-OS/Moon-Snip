@@ -1,0 +1,25 @@
+{
+  "name": "moon-snip",
+  "private": true,
+  "version": "1.1.0",
+  "description": "Moon Snip – Screenshot- und Aufnahme-Werkzeug für Windows im Moon-Theme (Tauri)",
+  "type": "module",
+  "scripts": {
+    "icons": "node scripts/make-icons.mjs",
+    "build:web": "tsc --noEmit && vite build",
+    "build": "npm run build:web && cargo build --release",
+    "bundle": "tauri build && node scripts/copy-installer.mjs",
+    "installer": "node scripts/copy-installer.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.9.0",
+    "@tauri-apps/plugin-dialog": "^2.4.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0",
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.0"
+  }
+}

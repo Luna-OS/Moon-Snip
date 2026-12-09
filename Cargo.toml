@@ -1,0 +1,12 @@
+[workspace]
+members = ["src-tauri"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
+strip = true
+codegen-units = 16
+incremental = true
+
+[profile.dev.package."*"]
+opt-level = 2

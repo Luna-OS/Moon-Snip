@@ -1,0 +1,44 @@
+name: Windows Release
+
+# Baut den Windows-Installer und legt ein GitHub-Release an.
+# Auslösen: Tag pushen (z. B. v1.1.0) oder manuell unter "Actions".
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Bauen & Release anlegen
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: Moon Snip v__VERSION__
+          releaseBody: |
+            **Download:** `Moon.Snip_*_x64-setup.exe` herunterladen und doppelklicken – keine Admin-Rechte nötig.
+
+            Benötigt Windows 10/11 (64-bit).
+          releaseDraft: false
+          prerelease: false
+          uploadPlainBinary: true

@@ -1,0 +1,197 @@
+/* Kleine Fenster: Pin, Aufnahmeleiste, Aufnahmerahmen, Countdown */
+html.clear,
+html.clear body {
+  background: transparent;
+}
+
+/* ---------- Pin ---------- */
+.pin-body {
+  background: var(--moon-bg);
+  cursor: grab;
+}
+.pin-body:active {
+  cursor: grabbing;
+}
+.pin-img {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  object-fit: contain;
+  pointer-events: none;
+}
+.pin-frame {
+  position: fixed;
+  inset: 0;
+  border: 1px solid rgba(var(--moon-accent-rgb), 0.7);
+  pointer-events: none;
+  transition: box-shadow var(--speed) var(--ease);
+}
+.pin-body:hover .pin-frame {
+  box-shadow: inset 0 0 0 1px var(--moon-accent), inset 0 0 18px rgba(var(--moon-accent-rgb), 0.35);
+}
+.pin-bar {
+  position: fixed;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--panel-bg-strong);
+  border: 1px solid var(--moon-line);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity var(--speed) var(--ease), transform var(--speed) var(--ease);
+  cursor: default;
+}
+.pin-body:hover .pin-bar {
+  opacity: 1;
+  transform: none;
+}
+.pin-bar button {
+  width: 28px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--moon-text-dim);
+}
+.pin-bar button:hover {
+  background: var(--moon-hover);
+  color: var(--moon-accent-light);
+}
+.pin-bar svg {
+  width: 15px;
+  height: 15px;
+}
+.pin-zoom {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  background: var(--panel-bg-strong);
+  color: var(--moon-accent-light);
+  opacity: 0;
+  transition: opacity 300ms;
+  pointer-events: none;
+}
+.pin-zoom.show {
+  opacity: 1;
+}
+
+/* ---------- Aufnahmeleiste ---------- */
+.rec-bar {
+  position: fixed;
+  inset: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+  border-radius: 16px;
+  background: rgba(var(--moon-surface-rgb), 0.96);
+  border: 1px solid rgba(var(--moon-accent-rgb), 0.6);
+  box-shadow: 0 0 16px rgba(var(--moon-accent-rgb), 0.35);
+}
+.rec-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ff5c7a;
+  box-shadow: 0 0 10px #ff5c7a;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.rec-bar.paused .rec-dot {
+  background: var(--moon-accent-light);
+  box-shadow: none;
+  animation: none;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.rec-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 52px;
+}
+.rec-fmt {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(var(--moon-accent-rgb), 0.22);
+  color: var(--moon-accent-light);
+}
+.rec-bar .grow {
+  flex: 1;
+}
+.rec-bar .btn {
+  height: 34px;
+}
+.rec-bar .btn.stop {
+  background: #ff5c7a;
+  border-color: transparent;
+  color: #fff;
+}
+.rec-bar .btn.stop:hover {
+  background: #ff7c94;
+  color: #fff;
+}
+
+/* ---------- Rahmen um den Aufnahmebereich ---------- */
+.frame {
+  position: fixed;
+  inset: 0;
+  border: 3px solid var(--moon-accent);
+  border-radius: 3px;
+  box-shadow: 0 0 10px rgba(var(--moon-accent-rgb), 0.7);
+}
+
+/* ---------- Countdown ---------- */
+.countdown {
+  position: fixed;
+  inset: 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(var(--moon-surface-rgb), 0.95), rgba(var(--moon-bg-rgb), 0.95));
+  border: 2px solid rgba(var(--moon-accent-rgb), 0.7);
+  box-shadow: 0 0 30px rgba(var(--moon-accent-rgb), 0.45);
+}
+.countdown svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.countdown circle {
+  fill: none;
+  stroke: var(--moon-accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px var(--moon-accent));
+}
+.countdown b {
+  font-family: var(--font-display);
+  font-size: 76px;
+  font-weight: 600;
+  color: var(--moon-text);
+  animation: tick 1s var(--ease) infinite;
+}
+@keyframes tick {
+  from {
+    transform: scale(1.25);
+    opacity: 0.3;
+  }
+  30% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

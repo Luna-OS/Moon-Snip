@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de" class="clear">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Moon Snip – Timer</title>
+    <link rel="stylesheet" href="/src/styles/palette.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/small.css" />
+  </head>
+  <body>
+    <div class="countdown">
+      <svg viewBox="0 0 100 100"><circle id="ring" cx="50" cy="50" r="46" /></svg>
+      <b id="num">3</b>
+    </div>
+    <script>
+      // Countdown mit schrumpfendem Ring
+      const total = +(new URLSearchParams(location.search).get("s") || 3);
+      const ring = document.getElementById("ring");
+      const num = document.getElementById("num");
+      const len = 2 * Math.PI * 46;
+      ring.style.strokeDasharray = len;
+      const start = performance.now();
+      function frame(now) {
+        const t = (now - start) / 1000;
+        num.textContent = Math.max(1, Math.ceil(total - t));
+        ring.style.strokeDashoffset = len * Math.min(1, t / total);
+        if (t < total) setTimeout(() => frame(performance.now()), 100);
+      }
+      frame(start);
+    </script>
+  </body>
+</html>

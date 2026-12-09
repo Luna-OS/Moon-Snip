@@ -1,0 +1,16 @@
+# Abhängigkeiten & Build-Ausgaben
+node_modules/
+dist/
+target/
+Installer/
+release-build/
+
+# Von Tauri erzeugt
+src-tauri/gen/
+
+# Sonstiges
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

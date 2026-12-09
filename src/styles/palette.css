@@ -1,0 +1,71 @@
+/* ================================================================
+   Moon-Theme – alle Farben an einer Stelle.
+   Hier ändern, und die ganze App (Hauptfenster, Overlay, Pins,
+   Aufnahmeleiste) übernimmt die neuen Farben.
+   ================================================================ */
+:root {
+  /* Grundfarben */
+  --moon-bg: #130f28;            /* Hintergrund, Nachtblau */
+  --moon-surface: #1a1535;       /* Panels, Toolbars */
+  --moon-accent: #8e7cff;        /* Violett: Buttons, aktive Tools, Auswahlrahmen */
+  --moon-accent-light: #b8abff;  /* Lavendel: Hover, Sekundär-Akzente */
+  --moon-text: #eeeaff;          /* fast Weiß */
+
+  /* Dieselben Farben als RGB-Werte (für Transparenz) */
+  --moon-bg-rgb: 19, 15, 40;
+  --moon-surface-rgb: 26, 21, 53;
+  --moon-accent-rgb: 142, 124, 255;
+  --moon-accent-light-rgb: 184, 171, 255;
+  --moon-text-rgb: 238, 234, 255;
+
+  /* Abgeleitete Töne */
+  --moon-text-dim: rgba(var(--moon-text-rgb), 0.62);
+  --moon-text-faint: rgba(var(--moon-text-rgb), 0.38);
+  --moon-line: rgba(var(--moon-accent-light-rgb), 0.16);
+  --moon-line-strong: rgba(var(--moon-accent-light-rgb), 0.32);
+  --moon-hover: rgba(var(--moon-accent-light-rgb), 0.12);
+  --moon-active: rgba(var(--moon-accent-rgb), 0.28);
+  --moon-danger: #ff7c9c;
+  --moon-success: #7cf0c4;
+  --moon-glow: 0 0 0 1px rgba(var(--moon-accent-rgb), 0.9), 0 0 14px rgba(var(--moon-accent-rgb), 0.55);
+
+  /* Verlauf für "nur Verlauf" und Ladescreen */
+  --moon-gradient: radial-gradient(120% 90% at 78% 8%, #3a2d7a 0%, rgba(58, 45, 122, 0) 55%),
+    radial-gradient(90% 70% at 10% 100%, #2a1f5c 0%, rgba(42, 31, 92, 0) 60%),
+    linear-gradient(160deg, #1d1742 0%, var(--moon-bg) 55%, #0c0a1c 100%);
+
+  /* Sichtbarkeit der Panels (wird vom Regler "Sichtbarkeit" gesetzt) */
+  --panel-alpha: 0.78;
+  --panel-bg: rgba(var(--moon-surface-rgb), var(--panel-alpha));
+  --panel-bg-strong: rgba(var(--moon-surface-rgb), calc(var(--panel-alpha) * 0.5 + 0.5));
+  --panel-blur: 14px;
+
+  /* Formen und Bewegung */
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 18px;
+  --shadow-float: 0 12px 36px rgba(5, 3, 15, 0.55), 0 2px 8px rgba(5, 3, 15, 0.35);
+  --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --speed: 180ms;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Leistung sparen: Animationen und Glas-Unschärfe abschaltbar */
+:root.no-anim {
+  --speed: 0ms;
+}
+:root.no-anim *,
+:root.no-anim *::before,
+:root.no-anim *::after {
+  animation: none !important;
+  transition: none !important;
+}
+:root.no-blur {
+  --panel-blur: 0px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --speed: 0ms;
+  }
+}

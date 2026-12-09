@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Moon Snip – Auswahl</title>
+    <link rel="stylesheet" href="/src/styles/palette.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/overlay.css" />
+  </head>
+  <body>
+    <img id="shot" alt="" draggable="false" />
+    <canvas id="layer"></canvas>
+    <div class="otb panel" id="otb"></div>
+    <div class="size-tag" id="sizeTag" hidden></div>
+    <div class="mag" id="mag" hidden>
+      <canvas id="magCanvas" width="147" height="147"></canvas>
+      <div class="mag-info">
+        <div id="magPos">0, 0</div>
+        <div class="mag-color"><span id="magSwatch"></span><b id="magHex">#000000</b></div>
+      </div>
+    </div>
+    <div class="flash" id="flash" hidden></div>
+    <script type="module" src="/src/ts/overlay.ts"></script>
+  </body>
+</html>

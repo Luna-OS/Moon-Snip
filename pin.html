@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Moon Snip – Angeheftet</title>
+    <link rel="stylesheet" href="/src/styles/palette.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/small.css" />
+  </head>
+  <body class="pin-body" data-tauri-drag-region>
+    <img class="pin-img" id="img" alt="" />
+    <div class="pin-frame"></div>
+    <div class="pin-bar">
+      <button id="pCopy" title="Kopieren"><i data-icon="copy"></i></button>
+      <button id="pOpacity" title="Durchsichtig umschalten"><i data-icon="moon"></i></button>
+      <button id="pClose" title="Schließen (Esc / Doppelklick)"><i data-icon="close"></i></button>
+    </div>
+    <div class="pin-zoom" id="zoom">100%</div>
+    <script type="module" src="/src/ts/pin.ts"></script>
+  </body>
+</html>
