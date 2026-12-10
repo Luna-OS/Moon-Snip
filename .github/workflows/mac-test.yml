@@ -53,3 +53,44 @@ jobs:
         with:
           name: mac-selbsttest
           path: ${{ runner.temp }}/st
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - run: npm ci
+      - name: App bauen
+        run: npx tauri build --no-bundle
+      - name: Selbsttest
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $out = "$env:RUNNER_TEMP\st"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $bin = (Resolve-Path "target\release\moon-snip.exe").Path
+          function Run([string]$a) {
+            Write-Host "--- moon-snip $a"
+            $p = Start-Process $bin -ArgumentList $a -Wait -PassThru -NoNewWindow `
+              -RedirectStandardOutput "$out\o.txt" -RedirectStandardError "$out\e.txt"
+            Get-Content "$out\o.txt", "$out\e.txt"
+            Write-Host "exit $($p.ExitCode)"
+          }
+          Run "--selftest `"$out`""
+          Run "--screenshot `"$out\main.png`""
+          Run "--screenshot `"$out\tray.png`" --shot-window traymenu"
+          Run "--screenshot `"$out\overlay.png`" --shot-window overlay-0"
+          Run "--ocr `"$out\main.png`""
+          Remove-Item "$out\o.txt", "$out\e.txt" -ErrorAction SilentlyContinue
+          Get-ChildItem $out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-selbsttest
+          path: ${{ runner.temp }}/st
