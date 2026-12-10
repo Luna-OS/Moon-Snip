@@ -90,9 +90,11 @@ fn window_builder<'a>(app: &'a AppHandle, label: &str, url: &str) -> WebviewWind
 fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32, scale: f64) {
     #[cfg(target_os = "macos")]
     {
+        // Erst die Größe, dann die Position: macOS rechnet von unten links,
+        // sonst wächst das Fenster nach oben aus dem Bildschirm.
         let s = scale.max(1.0);
-        let _ = win.set_position(tauri::LogicalPosition::new(x as f64 / s, y as f64 / s));
         let _ = win.set_size(tauri::LogicalSize::new(w as f64 / s, h as f64 / s));
+        let _ = win.set_position(tauri::LogicalPosition::new(x as f64 / s, y as f64 / s));
     }
     #[cfg(not(target_os = "macos"))]
     {
