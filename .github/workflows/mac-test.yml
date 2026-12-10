@@ -1,0 +1,52 @@
+name: Mac Test (temporär)
+
+on:
+  push:
+    branches: ["claude/mac-*"]
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - run: npm ci
+      - name: App bauen
+        run: npx tauri build --bundles app
+      - name: Selbsttest
+        timeout-minutes: 8
+        run: |
+          set -x
+          sw_vers
+          APP="$(ls -d target/release/bundle/macos/*.app | head -1)"
+          ls -la "$APP/Contents/MacOS/"
+          BIN="$APP/Contents/MacOS/$(ls "$APP/Contents/MacOS/" | head -1)"
+          codesign -dv "$APP" 2>&1 | head -5 || true
+          OUT="$RUNNER_TEMP/st"; mkdir -p "$OUT"
+          "$BIN" --selftest "$OUT" || echo "::warning::Selbsttest mit Fehlern"
+          "$BIN" --screenshot "$OUT/main.png" || echo "::warning::Fenster-Screenshot fehlgeschlagen"
+          "$BIN" --screenshot "$OUT/tray.png" --shot-window traymenu || echo "::warning::Traymenü-Screenshot fehlgeschlagen"
+          echo "--- OCR auf dem Fenster-Screenshot:"
+          "$BIN" --ocr "$OUT/main.png" || echo "::warning::OCR fehlgeschlagen"
+          ls -la "$OUT"
+          file "$OUT"/* || true
+          python3 - "$OUT" <<'PY'
+          import struct, sys, os, zlib
+          d = sys.argv[1]
+          for n in ("grab.png", "main.png", "tray.png"):
+              p = os.path.join(d, n)
+              if os.path.exists(p):
+                  b = open(p, "rb").read(32)
+                  print(n, "PNG", struct.unpack(">II", b[16:24]), os.path.getsize(p), "Bytes")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-selbsttest
+          path: ${{ runner.temp }}/st

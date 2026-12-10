@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, type Settings } from "./api";
+import { api, IS_MAC, macKey, type Settings } from "./api";
 import { icon } from "./icons";
 
 const tm = document.getElementById("tm")!;
@@ -19,6 +19,7 @@ const MODES: { id: keyof Settings["hotkeys"]; name: string; ic: string }[] = [
 ];
 
 function prettyKey(k: string) {
+  if (IS_MAC) return macKey(k);
   return k
     .split("+")
     .map((p) => ({ Ctrl: "Strg", Control: "Strg", Shift: "Shift", Super: "Win", Meta: "Win", PrintScreen: "Druck" })[p.trim()] ?? p.trim())
@@ -29,7 +30,7 @@ const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 function render(s: Settings) {
   document.documentElement.classList.toggle("no-anim", !s.animations);
-  const regionKey = s.overrideWinShiftS ? "Win+Shift+S" : s.hotkeys.region;
+  const regionKey = s.overrideWinShiftS && !IS_MAC ? "Win+Shift+S" : s.hotkeys.region;
   const folder = s.saveFolder;
   const short = folder.length > 34 ? "…" + folder.slice(-32) : folder;
   const saveNote = s.askSaveLocation ? "Fragt jedes Mal" : s.autoSave ? "Speichert automatisch" : "Nur Zwischenablage";

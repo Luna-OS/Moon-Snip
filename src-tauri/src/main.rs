@@ -6,7 +6,14 @@ mod ocr;
 mod record;
 mod scroll;
 mod settings;
+#[cfg(windows)]
 mod winkey;
+/// Win+Shift+S abfangen gibt es nur unter Windows.
+#[cfg(not(windows))]
+mod winkey {
+    pub fn set_enabled(_on: bool) {}
+    pub fn install(_cb: impl Fn() + Send + Sync + 'static) {}
+}
 
 use capture::{Shot, WinInfo};
 use serde::{Deserialize, Serialize};
@@ -77,8 +84,37 @@ fn window_builder<'a>(app: &'a AppHandle, label: &str, url: &str) -> WebviewWind
         .background_color(tauri::window::Color(19, 15, 40, 255))
 }
 
-fn hwnd_of(w: &WebviewWindow) -> Option<windows::Win32::Foundation::HWND> {
-    w.hwnd().ok().map(|h| windows::Win32::Foundation::HWND(h.0 as _))
+/// Fenster auf einen Bereich in physischen Pixeln legen. Auf dem Mac in Punkten mit dem
+/// Faktor des Ziel-Bildschirms – sonst rechnet macOS mit dem Faktor des falschen Bildschirms.
+fn place_window(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32, scale: f64) {
+    #[cfg(target_os = "macos")]
+    {
+        let s = scale.max(1.0);
+        let _ = win.set_position(tauri::LogicalPosition::new(x as f64 / s, y as f64 / s));
+        let _ = win.set_size(tauri::LogicalSize::new(w as f64 / s, h as f64 / s));
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = scale;
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+        let _ = win.set_size(PhysicalSize::new(w, h));
+    }
+}
+
+/// Ordner oder Datei im Explorer bzw. Finder öffnen.
+fn open_path(path: impl AsRef<std::ffi::OsStr>) {
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer").arg(path).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(path).spawn();
+}
+
+/// Datei im Explorer bzw. Finder markiert anzeigen.
+fn reveal_path(path: &str) {
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path)).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg("-R").arg(path).spawn();
 }
 
 fn show_main(app: &AppHandle) {
@@ -306,11 +342,14 @@ fn close_windows(app: &AppHandle, prefix: &str) {
 fn grab_monitors(app: &AppHandle) -> Vec<MonShot> {
     let mut out = Vec::new();
     if let Ok(mons) = app.available_monitors() {
-        for m in mons {
-            let p = m.position();
-            let sz = m.size();
-            if let Ok(shot) = capture::grab(p.x, p.y, sz.width, sz.height, false) {
-                out.push(MonShot { shot, scale: m.scale_factor() });
+        let geo: Vec<(i32, i32, u32, u32, f64)> = mons
+            .iter()
+            .map(|m| (m.position().x, m.position().y, m.size().width, m.size().height, m.scale_factor()))
+            .collect();
+        capture::set_monitors(&geo);
+        for (x, y, w, h, scale) in geo {
+            if let Ok(shot) = capture::grab(x, y, w, h, false) {
+                out.push(MonShot { shot, scale });
             }
         }
     }
@@ -322,6 +361,12 @@ fn begin_capture(app: AppHandle, mode: String) {
     // Läuft eine Aufnahme? Dann beendet derselbe Befehl sie.
     if mode == "record" && state.recording.lock().unwrap().is_some() {
         stop_recording(app.clone(), false);
+        return;
+    }
+    // macOS: ohne Erlaubnis „Bildschirmaufnahme“ sieht man nur den Schreibtisch.
+    if let Err(msg) = capture::ensure_capture_permission() {
+        let _ = app.emit("toast", msg);
+        show_main(&app);
         return;
     }
     if state.busy.swap(true, Ordering::SeqCst) {
@@ -351,9 +396,7 @@ fn begin_capture(app: AppHandle, mode: String) {
                 .center()
                 .build();
             if let Ok(cd) = &cd {
-                if let Some(h) = hwnd_of(cd) {
-                    capture::exclude_from_capture(h);
-                }
+                capture::exclude_window(cd);
                 let _ = cd.set_ignore_cursor_events(true);
             }
             std::thread::sleep(Duration::from_millis(s.delay as u64 * 1000));
@@ -371,9 +414,9 @@ fn begin_capture(app: AppHandle, mode: String) {
             finish_shot(&app, capture::compose(&all), "vollbild");
             return;
         }
-        let rects: Vec<(i32, i32, u32, u32)> = monitors.iter().map(|m| (m.shot.x, m.shot.y, m.shot.w, m.shot.h)).collect();
+        let rects: Vec<(i32, i32, u32, u32, f64)> = monitors.iter().map(|m| (m.shot.x, m.shot.y, m.shot.w, m.shot.h, m.scale)).collect();
         *st(&app).session.lock().unwrap() = Some(Session { mode: mode.clone(), monitors, windows: capture::list_windows() });
-        for (i, (x, y, w, h)) in rects.into_iter().enumerate() {
+        for (i, (x, y, w, h, scale)) in rects.into_iter().enumerate() {
             let built = window_builder(&app, &format!("overlay-{}", i), &format!("overlay.html?m={}", i))
                 .title("Moon Snip – Auswahl")
                 .decorations(false)
@@ -384,8 +427,8 @@ fn begin_capture(app: AppHandle, mode: String) {
                 .visible(false)
                 .build();
             if let Ok(win) = built {
-                let _ = win.set_position(PhysicalPosition::new(x, y));
-                let _ = win.set_size(PhysicalSize::new(w, h));
+                place_window(&win, x, y, w, h, scale);
+                capture::raise_overlay(&win);
             }
         }
     });
@@ -477,6 +520,12 @@ fn overlay_finish(app: AppHandle, args: FinishArgs) -> Result<(), String> {
     match mode.as_str() {
         "record" => start_recording(&app, shot.x, shot.y, shot.w, shot.h, mon_rect),
         "scroll" => {
+            // macOS: Mausrad senden braucht die Erlaubnis „Bedienungshilfen“.
+            if let Err(msg) = capture::ensure_input_permission() {
+                let _ = app.emit("toast", msg);
+                show_main(&app);
+                return Ok(());
+            }
             let (sx, sy, sw, sh) = (shot.x, shot.y, shot.w, shot.h);
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(250));
@@ -562,6 +611,12 @@ fn start_recording(app: &AppHandle, x: i32, y: i32, w: u32, h: u32, mon: (i32, i
     *st(app).recording.lock().unwrap() = Some(rec);
     *st(app).record_region.lock().unwrap() = (x, y, w, h);
 
+    let scale = app
+        .monitor_from_point(x as f64, y as f64)
+        .ok()
+        .flatten()
+        .map(|mm| mm.scale_factor())
+        .unwrap_or(1.0);
     // violetter Rahmen außerhalb des Bereichs (wird nicht mit aufgenommen)
     let m = 4;
     if let Ok(fw) = window_builder(app, "frame", "frame.html")
@@ -576,21 +631,12 @@ fn start_recording(app: &AppHandle, x: i32, y: i32, w: u32, h: u32, mon: (i32, i
         .visible(false)
         .build()
     {
-        let _ = fw.set_position(PhysicalPosition::new(x - m, y - m));
-        let _ = fw.set_size(PhysicalSize::new(w + 2 * m as u32, h + 2 * m as u32));
+        place_window(&fw, x - m, y - m, w + 2 * m as u32, h + 2 * m as u32, scale);
         let _ = fw.set_ignore_cursor_events(true);
-        if let Some(hw) = hwnd_of(&fw) {
-            capture::exclude_from_capture(hw);
-        }
+        capture::exclude_window(&fw);
         let _ = fw.show();
     }
     // Aufnahmeleiste unter (oder über) dem Bereich
-    let scale = app
-        .monitor_from_point(x as f64, y as f64)
-        .ok()
-        .flatten()
-        .map(|mm| mm.scale_factor())
-        .unwrap_or(1.0);
     let (bw, bh) = ((340.0 * scale) as i32, (60.0 * scale) as i32);
     let bx = (x + w as i32 / 2 - bw / 2).clamp(mon.0, mon.0 + mon.2 as i32 - bw);
     let below = y + h as i32 + 14;
@@ -614,11 +660,8 @@ fn start_recording(app: &AppHandle, x: i32, y: i32, w: u32, h: u32, mon: (i32, i
         .visible(false)
         .build()
     {
-        let _ = rw.set_position(PhysicalPosition::new(bx, by));
-        let _ = rw.set_size(PhysicalSize::new(bw as u32, bh as u32));
-        if let Some(hw) = hwnd_of(&rw) {
-            capture::exclude_from_capture(hw);
-        }
+        place_window(&rw, bx, by, bw as u32, bh as u32, scale);
+        capture::exclude_window(&rw);
         let _ = rw.show();
     }
 }
@@ -829,18 +872,18 @@ fn history_clear(app: AppHandle) {
 fn history_folder(app: AppHandle) {
     let dir = st(&app).history_dir.clone();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::process::Command::new("explorer").arg(dir).spawn();
+    open_path(dir);
 }
 
 #[tauri::command]
 fn open_folder(path: String) {
     let _ = std::fs::create_dir_all(&path);
-    let _ = std::process::Command::new("explorer").arg(path).spawn();
+    open_path(path);
 }
 
 #[tauri::command]
 fn reveal_file(path: String) {
-    let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path)).spawn();
+    reveal_path(&path);
 }
 
 // ---------------------------------------------------------------- Einstellungen
@@ -940,6 +983,10 @@ fn serve(app: &AppHandle, path: &str) -> (Vec<u8>, &'static str) {
             let i: usize = i.parse().unwrap_or(0);
             if let Some(sess) = state.session.lock().unwrap().as_ref() {
                 if let Some(m) = sess.monitors.get(i) {
+                    // WebKit (Mac): PNG ist sicherer als BMP; WebView2 lädt BMP am schnellsten.
+                    #[cfg(target_os = "macos")]
+                    return (m.shot.to_png(), "image/png");
+                    #[cfg(not(target_os = "macos"))]
                     return (m.shot.to_bmp(), "image/bmp");
                 }
             }
@@ -980,6 +1027,19 @@ fn serve(app: &AppHandle, path: &str) -> (Vec<u8>, &'static str) {
 
 /// Tasten wie "Ctrl+Shift+S" lesbar machen ("Strg+Umschalt+S").
 fn pretty_key(k: &str) -> String {
+    #[cfg(target_os = "macos")]
+    return k
+        .split('+')
+        .map(|p| match p.trim() {
+            "Ctrl" | "Control" => "⌃",
+            "Alt" | "Option" => "⌥",
+            "Shift" => "⇧",
+            "Super" | "Meta" | "Cmd" | "Command" | "CommandOrControl" => "⌘",
+            o => o,
+        })
+        .collect::<Vec<_>>()
+        .join("");
+    #[cfg(not(target_os = "macos"))]
     k.split('+')
         .map(|p| match p.trim() {
             "Ctrl" | "Control" | "CommandOrControl" => "Strg",
@@ -1068,7 +1128,7 @@ fn tray_action(app: &AppHandle, id: &str) {
         "open-folder" => {
             let dir = settings_of(app).save_folder;
             let _ = std::fs::create_dir_all(&dir);
-            let _ = std::process::Command::new("explorer").arg(dir).spawn();
+            open_path(dir);
         }
         "hotkeys" | "history" | "settings" => {
             let _ = app.emit("navigate", id);
@@ -1141,6 +1201,48 @@ fn sync_autostart(app: &AppHandle) {
     let _ = if want { al.enable() } else if al.is_enabled().unwrap_or(false) { al.disable() } else { Ok(()) };
 }
 
+/// Prüf-Modus (--selftest ORDNER): schreibt Testdateien und gibt OK/FEHLER je Teil aus.
+fn selftest(dir: PathBuf) -> i32 {
+    let _ = std::fs::create_dir_all(&dir);
+    let mut fails = 0;
+    let mut report = |name: &str, res: Result<String, String>| match res {
+        Ok(m) => println!("OK     {name}: {m}"),
+        Err(e) => {
+            println!("FEHLER {name}: {e}");
+            fails += 1;
+        }
+    };
+    report("erlaubnis", capture::ensure_capture_permission().map(|_| "Bildschirmaufnahme erlaubt".into()));
+    let (w, h) = (640u32, 360u32);
+    let grabbed = capture::grab(0, 0, w, h, false);
+    report(
+        "abgreifen",
+        grabbed.as_ref().map_err(|e| e.clone()).and_then(|s| {
+            std::fs::write(dir.join("grab.png"), s.to_png()).map_err(|e| e.to_string())?;
+            let colored = s.bgra.chunks_exact(4).filter(|p| p[0] > 8 || p[1] > 8 || p[2] > 8).count();
+            Ok(format!("{}x{}, {} von {} Pixeln nicht schwarz", s.w, s.h, colored, s.w * s.h))
+        }),
+    );
+    let wins = capture::list_windows();
+    report("fenster", Ok(format!("{} Fenster: {}", wins.len(), wins.iter().take(6).map(|w| format!("{} ({}x{})", w.title, w.w, w.h)).collect::<Vec<_>>().join(" | "))));
+    for gif in [false, true] {
+        let path = dir.join(if gif { "test.gif" } else { "test.mp4" });
+        let rec = record::start(record::Params { x: 0, y: 0, w, h, fps: if gif { 10 } else { 30 }, cursor: false, gif, path });
+        std::thread::sleep(Duration::from_millis(2500));
+        rec.stop.store(true, Ordering::SeqCst);
+        let res = rec.handle.map(|t| t.join().unwrap_or(Err("Absturz".into()))).unwrap_or(Err("kein Thread".into()));
+        report(
+            if gif { "gif" } else { "mp4" },
+            res.and_then(|p| std::fs::metadata(&p).map(|m| format!("{} Bytes", m.len())).map_err(|e| e.to_string())),
+        );
+    }
+    if let Ok(shot) = &grabbed {
+        report("ocr", ocr::recognize(shot, "auto").map(|t| format!("{:?}", t.chars().take(200).collect::<String>())));
+    }
+    report("ocr-sprachen", Ok(ocr::languages()));
+    if fails == 0 { 0 } else { 1 }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let shot_path = args.iter().position(|a| a == "--screenshot").and_then(|i| args.get(i + 1)).cloned();
@@ -1157,6 +1259,10 @@ fn main() {
                 std::process::exit(1);
             }
         }
+    }
+    // Nur zum Prüfen: Abgreifen, Fensterliste, MP4/GIF und OCR ohne Oberfläche testen.
+    if let Some(dir) = args.iter().position(|a| a == "--selftest").and_then(|i| args.get(i + 1)) {
+        std::process::exit(selftest(PathBuf::from(dir)));
     }
     let start_hidden = args.iter().any(|a| a == "--hidden");
     // Nur zum Prüfen: statt des Hauptfensters ein anderes Fenster fotografieren (z. B. traymenu).
@@ -1261,8 +1367,8 @@ fn main() {
                     std::thread::sleep(Duration::from_millis(1200));
                     let mut code = 1;
                     if let Some(w) = handle.get_webview_window(&shot_window) {
-                        if let Some(hwnd) = hwnd_of(&w) {
-                            if let Ok(shot) = capture::print_window(hwnd) {
+                        match capture::shoot_window(&w) {
+                            Ok(shot) => {
                                 if let Some(dir) = PathBuf::from(&path).parent() {
                                     let _ = std::fs::create_dir_all(dir);
                                 }
@@ -1270,6 +1376,7 @@ fn main() {
                                     code = 0;
                                 }
                             }
+                            Err(e) => eprintln!("{e}"),
                         }
                     }
                     std::process::exit(code);
@@ -1353,12 +1460,17 @@ fn main() {
         ])
         .build(tauri::generate_context!())
         .expect("Moon Snip konnte nicht starten")
-        .run(|app, event| {
-            if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
-                // Fenster schließen beendet nicht (Tray); nur "Beenden" mit Code tut es.
-                if code.is_none() && !st(app).screenshot_mode {
+        .run(|app, event| match event {
+            // Windows: Fenster schließen beendet nicht (Tray); nur "Beenden" mit Code tut es.
+            // macOS: hier kommt Cmd+Q bzw. „Beenden“ im Dock an – das soll wirklich beenden.
+            tauri::RunEvent::ExitRequested { api, code, .. } => {
+                if code.is_none() && !st(app).screenshot_mode && !cfg!(target_os = "macos") {
                     api.prevent_exit();
                 }
             }
+            // macOS: Klick aufs Dock-Symbol holt das Fenster zurück.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => show_main(app),
+            _ => {}
         });
 }
