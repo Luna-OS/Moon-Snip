@@ -24,10 +24,11 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
-    http::Response, image::Image, ipc::InvokeBody, AppHandle, Emitter, Manager, PhysicalPosition,
-    PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    http::Response, image::Image, ipc::InvokeBody, AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+#[cfg(not(target_os = "macos"))]
+use tauri::{PhysicalPosition, PhysicalSize};
 
 /// Gleiche Browser-Argumente für alle Fenster (WebView2 verlangt das).
 /// Hält verdeckte Fenster am Zeichnen, damit --screenshot und Overlays zuverlässig sind.
@@ -1100,9 +1101,14 @@ fn traymenu_place(app: AppHandle, w: f64, h: f64) {
         px = px.max(ax).min(ax + aw - pw);
         py = py.max(ay).min(ay + ah - ph);
     }
-    let _ = win.set_position(PhysicalPosition::new(px as i32, py as i32));
-    let _ = win.set_size(PhysicalSize::new(pw as u32, ph as u32));
-    let _ = win.set_position(PhysicalPosition::new(px as i32, py as i32));
+    #[cfg(target_os = "macos")]
+    place_window(&win, px as i32, py as i32, pw as u32, ph as u32, scale);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = win.set_position(PhysicalPosition::new(px as i32, py as i32));
+        let _ = win.set_size(PhysicalSize::new(pw as u32, ph as u32));
+        let _ = win.set_position(PhysicalPosition::new(px as i32, py as i32));
+    }
     let _ = win.show();
     let _ = win.set_focus();
 }
@@ -1181,9 +1187,16 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     TrayIconBuilder::with_id("moon")
         .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-        .tooltip("Moon Snip – Klick: öffnen · Rechtsklick: Menü")
+        .tooltip(if cfg!(target_os = "macos") { "Moon Snip" } else { "Moon Snip – Klick: öffnen · Rechtsklick: Menü" })
         .on_tray_icon_event(|tray, e| match e {
-            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => toggle_main(tray.app_handle()),
+            // Auf dem Mac öffnet jeder Klick in der Menüleiste das Menü (so kennt man es dort).
+            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, position, .. } => {
+                if cfg!(target_os = "macos") {
+                    open_tray_menu(tray.app_handle(), position.x, position.y)
+                } else {
+                    toggle_main(tray.app_handle())
+                }
+            }
             TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, position, .. } => {
                 open_tray_menu(tray.app_handle(), position.x, position.y)
             }

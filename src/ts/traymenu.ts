@@ -81,7 +81,15 @@ async function show() {
   } catch {
     /* mit dem alten Inhalt weiter */
   }
-  await new Promise((r) => requestAnimationFrame(r));
+  // Kurz auf das Layout warten. Ein verstecktes Fenster bekommt auf dem Mac kein
+  // requestAnimationFrame, deshalb zusätzlich ein Timer als Rückfall.
+  await new Promise<void>((r) => {
+    const t = setTimeout(r, 40);
+    requestAnimationFrame(() => {
+      clearTimeout(t);
+      r();
+    });
+  });
   const r = tm.getBoundingClientRect();
   tm.classList.remove("in");
   void tm.offsetWidth; // Animation neu starten

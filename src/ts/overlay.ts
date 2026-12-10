@@ -51,7 +51,7 @@ async function init() {
   fctx.drawImage(img, 0, 0);
   resize();
   buildToolbar();
-  render();
+  draw(); // sofort zeichnen: im versteckten Fenster läuft auf dem Mac kein requestAnimationFrame
   const w = getCurrentWindow();
   await w.show();
   await w.setFocus();

@@ -51,7 +51,7 @@ Apple Silicon und Intel, ab macOS 10.15), öffnen und **Moon Snip** in „Progra
 3. **Scroll-Screenshot** braucht zusätzlich die Erlaubnis „Bedienungshilfen“ (fragt die App beim ersten Mal).
 
 Nach einem Update auf eine neue Version müssen die Erlaubnisse eventuell neu gegeben werden.
-Der Mond sitzt in der **Menüleiste** oben rechts. Win+Shift+S gibt es auf dem Mac nicht – dort gelten
+Der Mond sitzt in der **Menüleiste** oben rechts, ein Klick darauf zeigt das Moon-Menü. Win+Shift+S gibt es auf dem Mac nicht – dort gelten
 die normalen Hotkeys (z. B. **⌃⇧S** für Bereich), Editor-Kürzel mit **⌘** statt Strg.
 
 **Speicherort:** Auf der Startseite im Feld „Speicherort“ (oder im Tray-Menü) einen Ordner wählen.
