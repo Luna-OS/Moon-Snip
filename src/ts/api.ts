@@ -72,9 +72,22 @@ export type Mode =
   | "ocr"
   | "color";
 
-/** Adresse für Bilder, die der Rust-Teil ausliefert (Screenshots, Verlauf, Pins). */
+/** Läuft Moon Snip auf einem Mac? */
+export const IS_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent);
+
+/** Tastenkürzel im Mac-Stil: "Ctrl+Alt+W" → "⌃⌥W". */
+export function macKey(k: string): string {
+  const map: Record<string, string> = { Ctrl: "⌃", Control: "⌃", Alt: "⌥", Option: "⌥", Shift: "⇧", Super: "⌘", Meta: "⌘", Cmd: "⌘", Command: "⌘", CommandOrControl: "⌘" };
+  return k
+    .split("+")
+    .map((p) => map[p.trim()] ?? p.trim())
+    .join("");
+}
+
+/** Adresse für Bilder, die der Rust-Teil ausliefert (Screenshots, Verlauf, Pins).
+ *  Windows (WebView2): http://moon.localhost/… – macOS (WebKit): moon://localhost/… */
 export function moonUrl(path: string): string {
-  return `http://moon.localhost/${path}`;
+  return IS_MAC ? `moon://localhost/${path}` : `http://moon.localhost/${path}`;
 }
 
 /**

@@ -51,7 +51,7 @@ async function init() {
   fctx.drawImage(img, 0, 0);
   resize();
   buildToolbar();
-  render();
+  draw(); // sofort zeichnen: im versteckten Fenster läuft auf dem Mac kein requestAnimationFrame
   const w = getCurrentWindow();
   await w.show();
   await w.setFocus();
@@ -417,7 +417,7 @@ addEventListener("pointerleave", () => {
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") return cancel();
   if (e.key === "Enter" && sel && phase === "adjust") return finish(sel, mode);
-  if (e.key.toLowerCase() === "c" && mouse.x >= 0 && !e.ctrlKey) return pickColor();
+  if (e.key.toLowerCase() === "c" && mouse.x >= 0 && !e.ctrlKey && !e.metaKey) return pickColor();
   if (e.key.startsWith("Arrow") && mouse.x >= 0) {
     // Feinjustierung der Lupe um 1 Bildpixel
     const step = e.shiftKey ? 10 : 1;

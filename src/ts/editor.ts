@@ -95,7 +95,7 @@ export class Editor {
     stage.addEventListener(
       "wheel",
       (e) => {
-        if (!e.ctrlKey || !this.loaded) return;
+        if (!(e.ctrlKey || e.metaKey) || !this.loaded) return;
         e.preventDefault();
         this.setZoom(this.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
       },

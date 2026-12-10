@@ -1,55 +1,17 @@
-//! Texterkennung mit der eingebauten Windows-OCR (Windows.Media.Ocr).
-//! Deutsch und Englisch, je nachdem welche Sprachpakete installiert sind.
+//! Texterkennung: unter Windows mit der eingebauten Windows-OCR (Windows.Media.Ocr),
+//! auf dem Mac mit Apple Vision. Deutsch und Englisch.
 //!
 //! Damit die Erkennung auch bei Bildschirm-Text gut klappt:
 //! - Bild in Graustufen, Kontrast gestreckt; heller Text auf dunklem Grund wird umgedreht
-//!   (die Windows-OCR liest dunkle Schrift auf hellem Grund am besten).
+//!   (die OCR liest dunkle Schrift auf hellem Grund am besten).
 //! - Kleine Schrift wird scharf vergrößert, ein Rand verhindert abgeschnittene Buchstaben.
 //! - Zwei Durchgänge (aufbereitet und Original), der bessere wird genommen.
 //! - Zeilen werden nach ihrer Lage sortiert: Spalten nebeneinander bleiben in einer Zeile
 //!   (mit Tab getrennt), Absätze bekommen eine Leerzeile.
 
 use crate::capture::Shot;
-use windows::core::HSTRING;
-use windows::Globalization::Language;
-use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap};
-use windows::Media::Ocr::{OcrEngine, OcrResult};
-use windows::Storage::Streams::DataWriter;
 
-fn engine_for(lang: &str) -> Option<OcrEngine> {
-    let tags: Vec<&str> = match lang {
-        "de" => vec!["de-DE", "de-AT", "de-CH", "de"],
-        "en" => vec!["en-US", "en-GB", "en"],
-        _ => vec![],
-    };
-    for t in tags {
-        if let Ok(l) = Language::CreateLanguage(&HSTRING::from(t)) {
-            if OcrEngine::IsLanguageSupported(&l).unwrap_or(false) {
-                if let Ok(e) = OcrEngine::TryCreateFromLanguage(&l) {
-                    return Some(e);
-                }
-            }
-        }
-    }
-    None
-}
-
-/// Liefert die verfügbaren OCR-Sprachen (z. B. "de-DE, en-US").
-pub fn languages() -> String {
-    let mut out = Vec::new();
-    if let Ok(list) = OcrEngine::AvailableRecognizerLanguages() {
-        if let Ok(size) = list.Size() {
-            for i in 0..size {
-                if let Ok(l) = list.GetAt(i) {
-                    if let Ok(tag) = l.LanguageTag() {
-                        out.push(tag.to_string());
-                    }
-                }
-            }
-        }
-    }
-    out.join(", ")
-}
+pub use backend::languages;
 
 /// Ein Bild für die OCR (BGRA).
 struct Img {
@@ -143,15 +105,6 @@ fn prepare_plain(shot: &Shot, max: f64) -> Img {
     Img { w: nw, h: nh, bgra: big.into_raw() }
 }
 
-fn run_ocr(engine: &OcrEngine, img: &Img) -> windows::core::Result<OcrResult> {
-    let writer = DataWriter::new()?;
-    writer.WriteBytes(&img.bgra)?;
-    let buffer = writer.DetachBuffer()?;
-    let bitmap = SoftwareBitmap::CreateWithAlpha(BitmapPixelFormat::Bgra8, img.w as i32, img.h as i32, BitmapAlphaMode::Premultiplied)?;
-    bitmap.CopyFromBuffer(&buffer)?;
-    engine.RecognizeAsync(&bitmap)?.get()
-}
-
 /// Eine erkannte Zeile mit ihrer Lage im Bild.
 struct Line {
     x: f32,
@@ -159,28 +112,6 @@ struct Line {
     r: f32,
     b: f32,
     text: String,
-}
-
-fn lines_of(result: &OcrResult) -> windows::core::Result<Vec<Line>> {
-    let mut out = Vec::new();
-    let lines = result.Lines()?;
-    for i in 0..lines.Size()? {
-        let line = lines.GetAt(i)?;
-        let words = line.Words()?;
-        let (mut x, mut y, mut r, mut b) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-        for j in 0..words.Size()? {
-            let rect = words.GetAt(j)?.BoundingRect()?;
-            x = x.min(rect.X);
-            y = y.min(rect.Y);
-            r = r.max(rect.X + rect.Width);
-            b = b.max(rect.Y + rect.Height);
-        }
-        let text = line.Text()?.to_string();
-        if !text.trim().is_empty() && x < f32::MAX {
-            out.push(Line { x, y, r, b, text });
-        }
-    }
-    Ok(out)
 }
 
 /// Wie gut ein Ergebnis aussieht: echte Wörter zählen, Zeichensalat nicht.
@@ -266,18 +197,13 @@ fn tidy(text: &str) -> String {
 }
 
 pub fn recognize(shot: &Shot, lang: &str) -> Result<String, String> {
-    let engine = match lang {
-        "de" | "en" => engine_for(lang),
-        _ => engine_for("de").or_else(|| engine_for("en")),
-    }
-    .or_else(|| OcrEngine::TryCreateFromUserProfileLanguages().ok())
-    .ok_or_else(|| "Keine Windows-OCR-Sprache installiert (Einstellungen → Zeit und Sprache → Sprache)".to_string())?;
-    let max = OcrEngine::MaxImageDimension().unwrap_or(4096) as f64;
+    let engine = backend::Engine::new(lang)?;
+    let max = engine.max_dim();
 
     let mut best: Option<(usize, Vec<Line>)> = None;
     let mut last_err = None;
     for img in [prepare_clean(shot, max), prepare_plain(shot, max)] {
-        match run_ocr(&engine, &img).and_then(|r| lines_of(&r)) {
+        match engine.run(&img) {
             Ok(lines) => {
                 let s = score(&lines);
                 if best.as_ref().map_or(true, |(bs, _)| s > *bs) {
@@ -289,6 +215,196 @@ pub fn recognize(shot: &Shot, lang: &str) -> Result<String, String> {
     }
     match best {
         Some((_, lines)) => Ok(tidy(&layout(lines))),
-        None => Err(format!("OCR fehlgeschlagen: {}", last_err.map(|e| e.message().to_string()).unwrap_or_default())),
+        None => Err(format!("OCR fehlgeschlagen: {}", last_err.unwrap_or_default())),
+    }
+}
+
+// ---------------------------------------------------------------- Windows-OCR
+
+#[cfg(windows)]
+mod backend {
+    use super::{Img, Line};
+    use windows::core::HSTRING;
+    use windows::Globalization::Language;
+    use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap};
+    use windows::Media::Ocr::{OcrEngine, OcrResult};
+    use windows::Storage::Streams::DataWriter;
+
+    pub struct Engine(OcrEngine);
+
+    impl Engine {
+        pub fn new(lang: &str) -> Result<Self, String> {
+            match lang {
+                "de" | "en" => engine_for(lang),
+                _ => engine_for("de").or_else(|| engine_for("en")),
+            }
+            .or_else(|| OcrEngine::TryCreateFromUserProfileLanguages().ok())
+            .map(Engine)
+            .ok_or_else(|| "Keine Windows-OCR-Sprache installiert (Einstellungen → Zeit und Sprache → Sprache)".to_string())
+        }
+
+        pub fn max_dim(&self) -> f64 {
+            OcrEngine::MaxImageDimension().unwrap_or(4096) as f64
+        }
+
+        pub fn run(&self, img: &Img) -> Result<Vec<Line>, String> {
+            run_ocr(&self.0, img).and_then(|r| lines_of(&r)).map_err(|e| e.message().to_string())
+        }
+    }
+
+    fn engine_for(lang: &str) -> Option<OcrEngine> {
+        let tags: Vec<&str> = match lang {
+            "de" => vec!["de-DE", "de-AT", "de-CH", "de"],
+            "en" => vec!["en-US", "en-GB", "en"],
+            _ => vec![],
+        };
+        for t in tags {
+            if let Ok(l) = Language::CreateLanguage(&HSTRING::from(t)) {
+                if OcrEngine::IsLanguageSupported(&l).unwrap_or(false) {
+                    if let Ok(e) = OcrEngine::TryCreateFromLanguage(&l) {
+                        return Some(e);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Liefert die verfügbaren OCR-Sprachen (z. B. "de-DE, en-US").
+    pub fn languages() -> String {
+        let mut out = Vec::new();
+        if let Ok(list) = OcrEngine::AvailableRecognizerLanguages() {
+            if let Ok(size) = list.Size() {
+                for i in 0..size {
+                    if let Ok(l) = list.GetAt(i) {
+                        if let Ok(tag) = l.LanguageTag() {
+                            out.push(tag.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        out.join(", ")
+    }
+
+    fn run_ocr(engine: &OcrEngine, img: &Img) -> windows::core::Result<OcrResult> {
+        let writer = DataWriter::new()?;
+        writer.WriteBytes(&img.bgra)?;
+        let buffer = writer.DetachBuffer()?;
+        let bitmap = SoftwareBitmap::CreateWithAlpha(BitmapPixelFormat::Bgra8, img.w as i32, img.h as i32, BitmapAlphaMode::Premultiplied)?;
+        bitmap.CopyFromBuffer(&buffer)?;
+        engine.RecognizeAsync(&bitmap)?.get()
+    }
+
+    fn lines_of(result: &OcrResult) -> windows::core::Result<Vec<Line>> {
+        let mut out = Vec::new();
+        let lines = result.Lines()?;
+        for i in 0..lines.Size()? {
+            let line = lines.GetAt(i)?;
+            let words = line.Words()?;
+            let (mut x, mut y, mut r, mut b) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+            for j in 0..words.Size()? {
+                let rect = words.GetAt(j)?.BoundingRect()?;
+                x = x.min(rect.X);
+                y = y.min(rect.Y);
+                r = r.max(rect.X + rect.Width);
+                b = b.max(rect.Y + rect.Height);
+            }
+            let text = line.Text()?.to_string();
+            if !text.trim().is_empty() && x < f32::MAX {
+                out.push(Line { x, y, r, b, text });
+            }
+        }
+        Ok(out)
+    }
+}
+
+// ---------------------------------------------------------------- Apple Vision (macOS)
+
+#[cfg(target_os = "macos")]
+mod backend {
+    use super::{Img, Line};
+    use objc2::rc::{autoreleasepool, Retained};
+    use objc2::AnyThread;
+    use objc2_foundation::{NSArray, NSData, NSDictionary, NSString};
+    use objc2_vision::{VNImageRequestHandler, VNRecognizeTextRequest, VNRequest, VNRequestTextRecognitionLevel};
+
+    pub struct Engine {
+        langs: Vec<&'static str>,
+    }
+
+    impl Engine {
+        pub fn new(lang: &str) -> Result<Self, String> {
+            let langs = match lang {
+                "de" => vec!["de-DE"],
+                "en" => vec!["en-US"],
+                _ => vec!["de-DE", "en-US"],
+            };
+            Ok(Engine { langs })
+        }
+
+        pub fn max_dim(&self) -> f64 {
+            4096.0
+        }
+
+        pub fn run(&self, img: &Img) -> Result<Vec<Line>, String> {
+            let png = png_of(img)?;
+            autoreleasepool(|_| {
+                let data = NSData::with_bytes(&png);
+                let handler = VNImageRequestHandler::initWithData_options(VNImageRequestHandler::alloc(), &data, &NSDictionary::new());
+                let req = VNRecognizeTextRequest::new();
+                req.setRecognitionLevel(VNRequestTextRecognitionLevel::Accurate);
+                req.setUsesLanguageCorrection(true);
+                let langs: Vec<Retained<NSString>> = self.langs.iter().map(|l| NSString::from_str(l)).collect();
+                req.setRecognitionLanguages(&NSArray::from_retained_slice(&langs));
+                let r: &VNRequest = &req;
+                handler
+                    .performRequests_error(&NSArray::from_slice(&[r]))
+                    .map_err(|e| e.localizedDescription().to_string())?;
+                let (w, h) = (img.w as f32, img.h as f32);
+                let mut out = Vec::new();
+                for obs in req.results().map(|r| r.to_vec()).unwrap_or_default() {
+                    let Some(best) = obs.topCandidates(1).firstObject() else { continue };
+                    let text = best.string().to_string();
+                    // Vision: 0..1, Ursprung unten links
+                    let bb = unsafe { obs.boundingBox() };
+                    let x = bb.origin.x as f32 * w;
+                    let r = (bb.origin.x + bb.size.width) as f32 * w;
+                    let y = (1.0 - (bb.origin.y + bb.size.height) as f32) * h;
+                    let b = (1.0 - bb.origin.y as f32) * h;
+                    if !text.trim().is_empty() {
+                        out.push(Line { x, y, r, b, text });
+                    }
+                }
+                Ok(out)
+            })
+        }
+    }
+
+    fn png_of(img: &Img) -> Result<Vec<u8>, String> {
+        use image::ImageEncoder;
+        let mut rgba = img.bgra.clone();
+        for p in rgba.chunks_exact_mut(4) {
+            p.swap(0, 2);
+        }
+        let mut out = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut out)
+            .write_image(&rgba, img.w, img.h, image::ExtendedColorType::Rgba8)
+            .map_err(|e| e.to_string())?;
+        Ok(out)
+    }
+
+    /// Liefert die Sprachen, die Vision lesen kann (Deutsch/Englisch zuerst).
+    pub fn languages() -> String {
+        let req = VNRecognizeTextRequest::new();
+        req.setRecognitionLevel(VNRequestTextRecognitionLevel::Accurate);
+        match unsafe { req.supportedRecognitionLanguagesAndReturnError() } {
+            Ok(list) => {
+                let all: Vec<String> = list.to_vec().iter().map(|s| s.to_string()).collect();
+                let de_en: Vec<String> = all.iter().filter(|s| s.starts_with("de") || s.starts_with("en")).cloned().collect();
+                if de_en.is_empty() { all.join(", ") } else { de_en.join(", ") }
+            }
+            Err(_) => "de-DE, en-US".into(),
+        }
     }
 }

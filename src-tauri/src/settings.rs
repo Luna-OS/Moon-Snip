@@ -1,5 +1,5 @@
 //! Einstellungen: werden als JSON-Datei im App-Konfigurationsordner gespeichert
-//! (%APPDATA%\de.moonsnip.app\settings.json).
+//! (%APPDATA%\de.moonsnip.app\settings.json bzw. ~/Library/Application Support/de.moonsnip.app).
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -104,7 +104,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             hotkeys: Hotkeys::default(),
-            override_win_shift_s: true,
+            override_win_shift_s: cfg!(windows), // gibt es nur unter Windows
             delay: 0,
             save_folder: default_save_folder(),
             file_pattern: "MoonSnip_{datum}_{zeit}".into(),
@@ -136,7 +136,7 @@ impl Default for Settings {
 }
 
 pub fn default_save_folder() -> String {
-    let base = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
+    let base = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_else(|_| ".".into());
     PathBuf::from(base)
         .join("Pictures")
         .join("Moon-Snip")
