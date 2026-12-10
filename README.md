@@ -45,7 +45,8 @@ Apple Silicon und Intel, ab macOS 10.15), öffnen und **Moon Snip** in „Progra
 
 1. **Erster Start:** Die App ist nicht bei Apple notarisiert (das kostet 99 €/Jahr). macOS meldet deshalb,
    dass sie nicht überprüft werden kann → **Systemeinstellungen → Datenschutz & Sicherheit → ganz unten
-   „Trotzdem öffnen“**. Das ist nur einmal nötig.
+   „Trotzdem öffnen“**. Das ist nur einmal nötig. Meldet macOS stattdessen, die App sei „beschädigt“,
+   hilft im Terminal: `xattr -cr "/Applications/Moon Snip.app"`
 2. **Bildschirmaufnahme erlauben:** Beim ersten Screenshot fragt macOS nach der Erlaubnis
    „Bildschirmaufnahme“ → einschalten und **Moon Snip neu starten**.
 3. **Scroll-Screenshot** braucht zusätzlich die Erlaubnis „Bedienungshilfen“ (fragt die App beim ersten Mal).

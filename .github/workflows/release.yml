@@ -52,6 +52,7 @@ jobs:
             **Mac:** `Moon.Snip_*_universal.dmg` öffnen und Moon Snip in „Programme“ ziehen.
             Beim ersten Start meldet macOS, dass die App nicht überprüft werden kann (sie ist nicht bei Apple notarisiert):
             Systemeinstellungen → Datenschutz & Sicherheit → ganz unten „Trotzdem öffnen“.
+            Meldet macOS, die App sei „beschädigt“: im Terminal `xattr -cr "/Applications/Moon Snip.app"` ausführen.
             Danach einmal die Erlaubnis „Bildschirmaufnahme“ geben und Moon Snip neu starten.
 
             Benötigt Windows 10/11 (64-bit) bzw. macOS 10.15 oder neuer.
