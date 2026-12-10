@@ -1223,6 +1223,13 @@ fn selftest(dir: PathBuf) -> i32 {
             Ok(format!("{}x{}, {} von {} Pixeln nicht schwarz", s.w, s.h, colored, s.w * s.h))
         }),
     );
+    if let Ok(s) = &grabbed {
+        let t = std::time::Instant::now();
+        for _ in 0..20 {
+            let _ = capture::grab(s.x, s.y, s.w, s.h, false);
+        }
+        report("tempo", Ok(format!("Ø {} ms pro Bild ({}x{})", t.elapsed().as_millis() / 20, s.w, s.h)));
+    }
     let wins = capture::list_windows();
     report("fenster", Ok(format!("{} Fenster: {}", wins.len(), wins.iter().take(6).map(|w| format!("{} ({}x{})", w.title, w.w, w.h)).collect::<Vec<_>>().join(" | "))));
     for gif in [false, true] {
@@ -1365,10 +1372,25 @@ fn main() {
                         std::thread::sleep(Duration::from_millis(100));
                     }
                     std::thread::sleep(Duration::from_millis(1200));
+                    // Overlay prüfen: eine Bereichs-Aufnahme starten.
+                    if shot_window.starts_with("overlay-") {
+                        begin_capture(handle.clone(), "region".into());
+                    }
+                    // Traymenü und Overlay erscheinen erst, wenn ihre Seite fertig geladen ist.
+                    if shot_window != "main" {
+                        let t = std::time::Instant::now();
+                        while t.elapsed() < Duration::from_secs(10)
+                            && !handle.get_webview_window(&shot_window).and_then(|w| w.is_visible().ok()).unwrap_or(false)
+                        {
+                            std::thread::sleep(Duration::from_millis(100));
+                        }
+                        std::thread::sleep(Duration::from_millis(600));
+                    }
                     let mut code = 1;
                     if let Some(w) = handle.get_webview_window(&shot_window) {
                         match capture::shoot_window(&w) {
                             Ok(shot) => {
+                                println!("{}: {}x{}", shot_window, shot.w, shot.h);
                                 if let Some(dir) = PathBuf::from(&path).parent() {
                                     let _ = std::fs::create_dir_all(dir);
                                 }

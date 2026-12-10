@@ -29,9 +29,12 @@ jobs:
           BIN="$APP/Contents/MacOS/$(ls "$APP/Contents/MacOS/" | head -1)"
           codesign -dv "$APP" 2>&1 | head -5 || true
           OUT="$RUNNER_TEMP/st"; mkdir -p "$OUT"
+          system_profiler SPDisplaysDataType | grep -E "Resolution|Retina|Main" || true
+          open /Applications; sleep 3
           "$BIN" --selftest "$OUT" || echo "::warning::Selbsttest mit Fehlern"
           "$BIN" --screenshot "$OUT/main.png" || echo "::warning::Fenster-Screenshot fehlgeschlagen"
           "$BIN" --screenshot "$OUT/tray.png" --shot-window traymenu || echo "::warning::Traymenü-Screenshot fehlgeschlagen"
+          "$BIN" --screenshot "$OUT/overlay.png" --shot-window overlay-0 || echo "::warning::Overlay-Screenshot fehlgeschlagen"
           echo "--- OCR auf dem Fenster-Screenshot:"
           "$BIN" --ocr "$OUT/main.png" || echo "::warning::OCR fehlgeschlagen"
           ls -la "$OUT"
@@ -39,7 +42,7 @@ jobs:
           python3 - "$OUT" <<'PY'
           import struct, sys, os, zlib
           d = sys.argv[1]
-          for n in ("grab.png", "main.png", "tray.png"):
+          for n in ("grab.png", "main.png", "tray.png", "overlay.png"):
               p = os.path.join(d, n)
               if os.path.exists(p):
                   b = open(p, "rb").read(32)
