@@ -1397,7 +1397,18 @@ fn main() {
                         {
                             std::thread::sleep(Duration::from_millis(100));
                         }
-                        std::thread::sleep(Duration::from_millis(600));
+                        // Nach dem Anzeigen braucht die Seite einen Moment für das erste Bild.
+                        std::thread::sleep(Duration::from_millis(2000));
+                    }
+                    // Overlay prüfen: zusätzlich den echten Bildschirm abgreifen (so sieht man es).
+                    if shot_window.starts_with("overlay-") {
+                        if let Some(m) = handle.primary_monitor().ok().flatten() {
+                            let (p, sz) = (m.position(), m.size());
+                            if let Ok(shot) = capture::grab(p.x, p.y, sz.width, sz.height, false) {
+                                let _ = std::fs::write(PathBuf::from(&path).with_extension("screen.png"), shot.to_png());
+                                println!("bildschirm: {}x{}", shot.w, shot.h);
+                            }
+                        }
                     }
                     let mut code = 1;
                     if let Some(w) = handle.get_webview_window(&shot_window) {
