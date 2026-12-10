@@ -1,7 +1,7 @@
 {
   "name": "moon-snip",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Moon Snip – Screenshot- und Aufnahme-Werkzeug für Windows im Moon-Theme (Tauri)",
   "type": "module",
   "scripts": {

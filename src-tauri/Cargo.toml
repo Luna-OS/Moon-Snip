@@ -1,6 +1,6 @@
 [package]
 name = "moon-snip"
-version = "1.1.0"
+version = "1.2.0"
 description = "Moon Snip – Screenshot- und Aufnahme-Werkzeug im Moon-Theme"
 edition = "2021"
 
