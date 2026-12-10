@@ -1262,6 +1262,13 @@ fn selftest(dir: PathBuf) -> i32 {
         report("ocr", ocr::recognize(shot, "auto").map(|t| format!("{:?}", t.chars().take(200).collect::<String>())));
     }
     report("ocr-sprachen", Ok(ocr::languages()));
+    let clip = (|| -> Result<String, String> {
+        let px: Vec<u8> = (0..48 * 32).flat_map(|i| [(i % 256) as u8, 90, 200, 255]).collect();
+        copy_rgba(48, 32, px)?;
+        let got = arboard::Clipboard::new().and_then(|mut c| c.get_image()).map_err(|e| e.to_string())?;
+        Ok(format!("Bild {}x{} kopiert und zurückgelesen", got.width, got.height))
+    })();
+    report("zwischenablage", clip);
     if fails == 0 { 0 } else { 1 }
 }
 
