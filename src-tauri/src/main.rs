@@ -1369,10 +1369,18 @@ fn main() {
             });
 
             let url = if screenshot_mode { "index.html?shot=1" } else { "index.html" };
+            // Auf kleinen Bildschirmen (oder mit „Größerer Text“ auf dem Mac) nicht größer als der Platz.
+            let (mut ww, mut wh) = (1120.0f64, 740.0f64);
+            if let Some(m) = handle.primary_monitor().ok().flatten() {
+                let wa = m.work_area();
+                let sf = m.scale_factor().max(1.0);
+                ww = ww.min(wa.size.width as f64 / sf - 24.0).max(480.0);
+                wh = wh.min(wa.size.height as f64 / sf - 24.0).max(360.0);
+            }
             let main = window_builder(&handle, "main", url)
                 .title("Moon Snip")
-                .inner_size(1120.0, 740.0)
-                .min_inner_size(820.0, 560.0)
+                .inner_size(ww, wh)
+                .min_inner_size(820.0f64.min(ww), 560.0f64.min(wh))
                 .decorations(false)
                 .shadow(true)
                 .center()

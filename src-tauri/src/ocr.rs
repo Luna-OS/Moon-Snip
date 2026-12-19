@@ -21,16 +21,8 @@ struct Img {
 }
 
 /// Vergrößerung: kleine Schrift (Bildschirmtext ist oft nur 11–13 px hoch) wird deutlich größer.
-/// Apple Vision liest am besten das Original (Retina ist schon doppelt so groß),
-/// dort wird nur bei sehr kleinen Ausschnitten vergrößert.
 fn scale_for(w: u32, h: u32, max: f64) -> f64 {
-    let want: f64 = if cfg!(target_os = "macos") {
-        if h <= 60 {
-            2.0
-        } else {
-            1.0
-        }
-    } else if h <= 140 {
+    let want: f64 = if h <= 140 {
         4.0
     } else if h <= 420 {
         3.0
