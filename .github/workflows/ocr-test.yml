@@ -32,6 +32,17 @@ jobs:
             "$BIN" --ocr "$f" || echo "!! Fehler"
             python3 -c "import time;print('--- Zeit: %.2f s' % (time.time()-$start))"
           done
+      - name: Ablauf wie in echt (Hotkey, Bereich aufziehen)
+        timeout-minutes: 5
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyobjc-framework-Quartz || python3 -m pip install --quiet pyobjc-framework-Quartz
+          APP="$(ls -d target/release/bundle/macos/*.app | head -1)"
+          OUT="$RUNNER_TEMP/ocr/ablauf"; mkdir -p "$OUT"
+          open -a Preview "$RUNNER_TEMP/ocr/01_hell_retina.png"; sleep 4
+          "$APP/Contents/MacOS/moon-snip" > "$OUT/app.log" 2>&1 &
+          sleep 10
+          python3 scripts/ocr_ablauf.py "$OUT" || echo "::warning::Ablauf-Skript fehlgeschlagen"
+          sleep 1; cat "$OUT/app.log"; pkill -f moon-snip || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
