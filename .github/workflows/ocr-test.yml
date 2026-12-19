@@ -1,0 +1,39 @@
+name: OCR Test (temporär)
+
+on:
+  push:
+    branches: ["claude/mac-*"]
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - run: npm ci
+      - name: App bauen
+        run: npx tauri build --bundles app
+      - name: Testbilder
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 scripts/ocr_testbilder.py "$RUNNER_TEMP/ocr"
+      - name: OCR
+        run: |
+          BIN="$(ls -d target/release/bundle/macos/*.app | head -1)/Contents/MacOS/moon-snip"
+          for f in "$RUNNER_TEMP"/ocr/*.png; do
+            echo "=================== $(basename "$f")"
+            start=$(python3 -c 'import time;print(time.time())')
+            "$BIN" --ocr "$f" || echo "!! Fehler"
+            python3 -c "import time;print('--- Zeit: %.2f s' % (time.time()-$start))"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ocr-test
+          path: ${{ runner.temp }}/ocr
