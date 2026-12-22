@@ -38,7 +38,7 @@ addEventListener(
 addEventListener("dblclick", () => win.close());
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") win.close();
-  if (e.ctrlKey && e.key.toLowerCase() === "c") copy();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") copy();
 });
 
 async function copy() {

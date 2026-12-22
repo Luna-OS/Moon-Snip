@@ -1,6 +1,6 @@
 # 🌙 Moon Snip
 
-Ein leichtes Screenshot- und Aufnahme-Werkzeug für Windows im eigenen **Moon-Theme** –
+Ein leichtes Screenshot- und Aufnahme-Werkzeug für **Windows und macOS** im eigenen **Moon-Theme** –
 gebaut mit **Tauri 2** (Rust + HTML/CSS/TypeScript).
 
 <p align="center">
@@ -18,7 +18,7 @@ gebaut mit **Tauri 2** (Rust + HTML/CSS/TypeScript).
 - **Editor:** Pfeil, Rechteck, Kreis, Linie, Stift, Textmarker, Text, nummerierte Marker,
   Unschärfe, Pixelieren, Zuschneiden, Pipette, Verschieben, Rückgängig/Wiederholen, Zoom
 - **Farbwähler:** Klick kopiert den Hex-Wert
-- **Texterkennung (OCR):** über die eingebaute Windows-OCR (Deutsch + Englisch)
+- **Texterkennung (OCR):** über die eingebaute Windows-OCR bzw. Apple Vision auf dem Mac (Deutsch + Englisch)
 - **Anheften:** Screenshot als schwebendes Fenster, immer im Vordergrund (Mausrad = Größe)
 - **Ausgabe:** Zwischenablage, Speichern als PNG/JPG/WebP, Ordner + Dateinamen-Muster, Verlauf
 - **Tray-Icon** (Mond) mit Schnellmenü, optional Autostart
@@ -26,6 +26,8 @@ gebaut mit **Tauri 2** (Rust + HTML/CSS/TypeScript).
   „Sternenhimmel“, „nur Verlauf“ oder eigenes Bild, Regler „Sichtbarkeit“
 
 ## Installieren (fertiger Installer)
+
+### Windows
 
 Unter **[Releases](../../releases/latest)** die Datei **`Moon.Snip_…_x64-setup.exe`** herunterladen und doppelklicken – keine Admin-Rechte nötig.
 Der Installer richtet ein, dass Moon Snip **mit Windows startet** (still im Tray); abschaltbar in
@@ -36,6 +38,23 @@ mit ihren Hotkeys, „Speicherort wählen …“ und „Hotkeys ändern …“. 
 im ^-Menü – damit der Mond immer sichtbar ist: Symbol aus dem ^-Menü in die Taskleiste ziehen
 (oder Einstellungen → Personalisierung → Taskleiste → Andere Taskleistensymbole → Moon Snip an).
 
+### Mac
+
+Unter **[Releases](../../releases/latest)** die Datei **`Moon.Snip_…_universal.dmg`** herunterladen (läuft auf
+Apple Silicon und Intel, ab macOS 10.15), öffnen und **Moon Snip** in „Programme“ ziehen.
+
+1. **Erster Start:** Die App ist nicht bei Apple notarisiert (das kostet 99 €/Jahr). macOS meldet deshalb,
+   dass sie nicht überprüft werden kann → **Systemeinstellungen → Datenschutz & Sicherheit → ganz unten
+   „Trotzdem öffnen“**. Das ist nur einmal nötig. Meldet macOS stattdessen, die App sei „beschädigt“,
+   hilft im Terminal: `xattr -cr "/Applications/Moon Snip.app"`
+2. **Bildschirmaufnahme erlauben:** Beim ersten Screenshot fragt macOS nach der Erlaubnis
+   „Bildschirmaufnahme“ → einschalten und **Moon Snip neu starten**.
+3. **Scroll-Screenshot** braucht zusätzlich die Erlaubnis „Bedienungshilfen“ (fragt die App beim ersten Mal).
+
+Nach einem Update auf eine neue Version müssen die Erlaubnisse eventuell neu gegeben werden.
+Der Mond sitzt in der **Menüleiste** oben rechts, ein Klick darauf zeigt das Moon-Menü. Win+Shift+S gibt es auf dem Mac nicht – dort gelten
+die normalen Hotkeys (z. B. **⌃⇧S** für Bereich), Editor-Kürzel mit **⌘** statt Strg.
+
 **Speicherort:** Auf der Startseite im Feld „Speicherort“ (oder im Tray-Menü) einen Ordner wählen.
 „Automatisch speichern“ legt jeden Screenshot sofort dort ab, „Jedes Mal fragen“ öffnet nach jedem
 Screenshot den Speichern-Dialog.
@@ -45,9 +64,9 @@ Screenshot den Speichern-Dialog.
 Voraussetzungen:
 
 1. **Node.js** 20 oder neuer – <https://nodejs.org>
-2. **Rust** (stable, MSVC) – <https://rustup.rs>
-3. **Visual Studio Build Tools** mit „Desktopentwicklung mit C++“
-4. **WebView2** (bei Windows 10/11 schon dabei)
+2. **Rust** (stable) – <https://rustup.rs>
+3. **Windows:** Visual Studio Build Tools mit „Desktopentwicklung mit C++“, WebView2 (bei Windows 10/11 schon dabei)
+4. **Mac:** Xcode Command Line Tools (`xcode-select --install`)
 
 ```bash
 npm install
@@ -111,8 +130,8 @@ Alle Farben stehen als CSS-Variablen in **`src/styles/palette.css`**:
 
 ## Einstellungen
 
-Werden als JSON gespeichert unter `%APPDATA%\de.moonsnip.app\settings.json`.
-Der Verlauf liegt in `%APPDATA%\de.moonsnip.app\history`.
+Werden als JSON gespeichert unter `%APPDATA%\de.moonsnip.app\settings.json`
+(Mac: `~/Library/Application Support/de.moonsnip.app/`). Der Verlauf liegt im Unterordner `history`.
 
 ## Projektstruktur
 
@@ -121,15 +140,17 @@ Moon-Snip/
 ├─ index.html, overlay.html, pin.html, recorder.html, frame.html, countdown.html
 ├─ src/styles/   palette.css (Farben), base.css, app.css, editor.css, overlay.css, small.css
 ├─ src/ts/       main.ts, editor.ts, overlay.ts, pin.ts, recorder.ts, api.ts, backgrounds.ts, icons.ts, theme.ts
-├─ src-tauri/    Rust: main.rs, capture.rs, ocr.rs, record.rs, scroll.rs, winkey.rs, settings.rs
+├─ src-tauri/    Rust: main.rs, capture.rs (+ capture_win.rs / capture_mac.rs), ocr.rs, record.rs,
+│                scroll.rs, winkey.rs (nur Windows), settings.rs
 ├─ scripts/make-icons.mjs   erzeugt das Mond-Icon
-└─ .github/workflows/release.yml   baut den Windows-Installer bei jedem Tag (v*)
+└─ .github/workflows/release.yml   baut Windows-Installer und Mac-App bei jedem Tag (v*)
 ```
 
 ## Neues Release
 
 Version in `package.json`, `src-tauri/Cargo.toml` und `src-tauri/tauri.conf.json` hochsetzen,
-dann einen Tag pushen – GitHub Actions baut den Installer und legt das Release an:
+dann einen Tag pushen (oder unter Actions → Release → „Run workflow“) – GitHub Actions baut
+Windows-Installer und Mac-App und legt das Release an:
 
 ```bash
 git tag v1.2.0

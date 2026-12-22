@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { api, blobBytes, imageUrl, moonUrl, toast, type HistoryItem, type Mode, type PendingInfo, type Settings } from "./api";
+import { api, blobBytes, imageUrl, IS_MAC, macKey, moonUrl, toast, type HistoryItem, type Mode, type PendingInfo, type Settings } from "./api";
 import { BACKGROUNDS, backgroundCss } from "./backgrounds";
 import { COLORS, Editor, TOOLS, type Tool } from "./editor";
 import { fillIcons, icon } from "./icons";
@@ -47,7 +47,16 @@ const MODES: { id: Mode; name: string; desc: string; icon: string }[] = [
 ];
 
 function prettyKey(k: string) {
+  if (IS_MAC) return macKey(k);
   return k.replace(/Ctrl/gi, "Strg").replace(/Super/gi, "Win");
+}
+
+// Mac: Tastenkürzel in Tooltips mit ⌘ statt Strg anzeigen.
+if (IS_MAC) {
+  document.documentElement.classList.add("mac");
+  document.querySelectorAll<HTMLElement>("[title*='Strg']").forEach((el) => {
+    el.title = el.title.replace(/Strg\+Shift\+/g, "⇧⌘").replace(/Strg\+/g, "⌘");
+  });
 }
 
 function renderModes() {
@@ -58,7 +67,7 @@ function renderModes() {
     </button>`,
   ).join("");
   document.querySelectorAll<HTMLElement>(".mode").forEach((b) => (b.onclick = () => api.capture(b.dataset.mode as Mode)));
-  $("heroKey").textContent = settings.overrideWinShiftS ? "Win+Shift+S" : prettyKey(settings.hotkeys.region);
+  $("heroKey").textContent = settings.overrideWinShiftS && !IS_MAC ? "Win+Shift+S" : prettyKey(settings.hotkeys.region);
   $("recKey").textContent = prettyKey(settings.hotkeys.record);
 }
 
@@ -213,7 +222,7 @@ window.addEventListener("keydown", (e) => {
   if (inField) return;
   const editorOn = $("view-editor").classList.contains("on") && editor.loaded;
   const k = e.key.toLowerCase();
-  if (e.ctrlKey && editorOn) {
+  if ((e.ctrlKey || e.metaKey) && editorOn) {
     if (k === "z" && !e.shiftKey) editor.undo();
     else if (k === "y" || (k === "z" && e.shiftKey)) editor.redo();
     else if (k === "c") doCopy();
@@ -364,8 +373,8 @@ function renderSettings() {
     <div class="srow"><label>Bilder pro Sekunde (GIF)</label><select id="gifFps">${[8, 10, 12, 15, 20]
       .map((f) => `<option ${s.gifFps === f ? "selected" : ""}>${f}</option>`)
       .join("")}</select></div>
-    <div class="srow"><label>Mauszeiger im Video</label>${sw("cursor", s.recordCursor)}</div>
-    <div class="srow"><label>Texterkennung (OCR)<span class="hint" id="ocrLangs">Windows-Sprachen werden geprüft …</span></label><select id="ocrLang">
+    ${IS_MAC ? "" : `<div class="srow"><label>Mauszeiger im Video</label>${sw("cursor", s.recordCursor)}</div>`}
+    <div class="srow"><label>Texterkennung (OCR)<span class="hint" id="ocrLangs">${IS_MAC ? "Sprachen werden geprüft …" : "Windows-Sprachen werden geprüft …"}</span></label><select id="ocrLang">
       <option value="auto" ${s.ocrLanguage === "auto" ? "selected" : ""}>Automatisch</option>
       <option value="de" ${s.ocrLanguage === "de" ? "selected" : ""}>Deutsch</option>
       <option value="en" ${s.ocrLanguage === "en" ? "selected" : ""}>Englisch</option></select></div>
@@ -373,7 +382,7 @@ function renderSettings() {
 
   <div class="panel sgroup" id="hotkeyGroup">
     <h3>${icon("timer")} Hotkeys</h3>
-    <div class="srow"><label>Win+Shift+S übernehmen<span class="hint">Statt des Windows-Tools öffnet sich Moon Snip</span></label>${sw("winS", s.overrideWinShiftS)}</div>
+    ${IS_MAC ? "" : `<div class="srow"><label>Win+Shift+S übernehmen<span class="hint">Statt des Windows-Tools öffnet sich Moon Snip</span></label>${sw("winS", s.overrideWinShiftS)}</div>`}
     ${HOTKEY_NAMES.map(
       ([k, n]) => `<div class="srow"><label>${n}</label><input type="text" class="hotkey-input" data-hk="${k}" value="${prettyKey(s.hotkeys[k])}" placeholder="—" readonly/></div>`,
     ).join("")}
@@ -399,9 +408,9 @@ function renderSettings() {
 
   <div class="panel sgroup">
     <h3>${icon("settings")} System</h3>
-    <div class="srow"><label>Mit Windows starten<span class="hint">Startet still im Tray</span></label>${sw("autostart", s.autostart)}</div>
+    <div class="srow"><label>${IS_MAC ? "Beim Anmelden starten" : "Mit Windows starten"}<span class="hint">${IS_MAC ? "Startet still in der Menüleiste" : "Startet still im Tray"}</span></label>${sw("autostart", s.autostart)}</div>
     <div class="srow"><label>Schließen = in den Tray<span class="hint">Hotkeys bleiben aktiv</span></label>${sw("tray", s.closeToTray)}</div>
-    <div class="srow"><label>Version<span class="hint">Neuere Version? Installer erneut ausführen</span></label><span class="val" id="appVersion" style="width:auto">…</span></div>
+    <div class="srow"><label>Version<span class="hint">${IS_MAC ? "Neuere Version? Neue .dmg installieren" : "Neuere Version? Installer erneut ausführen"}</span></label><span class="val" id="appVersion" style="width:auto">…</span></div>
     <div class="srow"><label>Moon Snip beenden</label><button class="btn small danger" id="quitBtn">Beenden</button></div>
   </div>`;
 
@@ -410,8 +419,8 @@ function renderSettings() {
   chk("blurOn", "glassBlur");
   chk("mag", "magnifier");
   chk("openEd", "openEditor");
-  chk("cursor", "recordCursor");
-  chk("winS", "overrideWinShiftS");
+  if (!IS_MAC) chk("cursor", "recordCursor"); // macOS nimmt den Zeiger hier nicht mit auf
+  if (!IS_MAC) chk("winS", "overrideWinShiftS"); // gibt es nur unter Windows
   chk("autoCopy", "autoCopy");
   chk("autoSave", "autoSave");
   chk("askSave", "askSaveLocation");

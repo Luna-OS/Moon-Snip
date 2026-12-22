@@ -1,7 +1,7 @@
-name: Windows Release
+name: Release
 
-# Baut den Windows-Installer und legt ein GitHub-Release an.
-# Auslösen: Tag pushen (z. B. v1.1.0) oder manuell unter "Actions".
+# Baut den Windows-Installer und die Mac-App und legt ein GitHub-Release an.
+# Auslösen: Tag pushen (z. B. v1.2.0) oder manuell unter "Actions".
 on:
   push:
     tags: ["v*"]
@@ -11,8 +11,17 @@ permissions:
   contents: write
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ""
+          - os: macos-latest
+            # eine App für Apple Silicon und Intel
+            args: "--target universal-apple-darwin --bundles app,dmg"
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +31,8 @@ jobs:
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
 
@@ -36,9 +47,16 @@ jobs:
           tagName: v__VERSION__
           releaseName: Moon Snip v__VERSION__
           releaseBody: |
-            **Download:** `Moon.Snip_*_x64-setup.exe` herunterladen und doppelklicken – keine Admin-Rechte nötig.
+            **Windows:** `Moon.Snip_*_x64-setup.exe` herunterladen und doppelklicken – keine Admin-Rechte nötig.
 
-            Benötigt Windows 10/11 (64-bit).
+            **Mac:** `Moon.Snip_*_universal.dmg` öffnen und Moon Snip in „Programme“ ziehen.
+            Beim ersten Start meldet macOS, dass die App nicht überprüft werden kann (sie ist nicht bei Apple notarisiert):
+            Systemeinstellungen → Datenschutz & Sicherheit → ganz unten „Trotzdem öffnen“.
+            Meldet macOS, die App sei „beschädigt“: im Terminal `xattr -cr "/Applications/Moon Snip.app"` ausführen.
+            Danach einmal die Erlaubnis „Bildschirmaufnahme“ geben und Moon Snip neu starten.
+
+            Benötigt Windows 10/11 (64-bit) bzw. macOS 10.15 oder neuer.
           releaseDraft: false
           prerelease: false
-          uploadPlainBinary: true
+          uploadPlainBinary: ${{ matrix.os == 'windows-latest' }}
+          args: ${{ matrix.args }}

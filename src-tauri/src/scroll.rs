@@ -7,7 +7,8 @@ use std::time::Duration;
 
 pub const MAX_STEPS: usize = 40;
 pub const MAX_HEIGHT: u32 = 20000;
-pub const WHEEL_DELTA: i32 = -360; // drei Rasten nach unten
+#[allow(dead_code)]
+pub const WHEEL_DELTA: i32 = -360; // drei Rasten nach unten (Windows)
 pub const SETTLE_MS: u64 = 380;
 
 fn row_hashes(s: &Shot) -> Vec<u64> {
@@ -72,7 +73,7 @@ pub fn run(x: i32, y: i32, w: u32, h: u32) -> Result<Shot, String> {
         if (mx - cx).abs() > 40 || (my - cy).abs() > 40 {
             break; // Maus bewegt → fertig
         }
-        capture::wheel(WHEEL_DELTA);
+        capture::scroll_down(h);
         std::thread::sleep(Duration::from_millis(SETTLE_MS));
         let cur = capture::grab(x, y, w, h, false)?;
         if cur.bgra == prev.bgra {
